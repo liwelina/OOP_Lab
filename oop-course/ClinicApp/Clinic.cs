@@ -14,6 +14,7 @@ namespace ClinicApp
         public BillingManager Billing { get; }
         public WaitingQueue<Patient> WaitingRoom { get; }
         public AnalyticsManager Analytics { get; }
+        public ReportManager Reports { get; }
         public TreatmentPlanManager TreatmentPlans { get; }
         public ClinicLogger Logger { get; }
         public ClinicExporter Exporter { get; }
@@ -30,6 +31,7 @@ namespace ClinicApp
             Billing = new BillingManager(Appointments);
             WaitingRoom = new WaitingQueue<Patient>();
             Analytics = new AnalyticsManager(Appointments, Doctors, Patients);
+            Reports = new ReportManager(Appointments, Doctors, Patients);
             TreatmentPlans = new TreatmentPlanManager();
             Logger = new ClinicLogger();
             Exporter = new ClinicExporter(this);
