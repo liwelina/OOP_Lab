@@ -139,6 +139,7 @@ namespace ClinicApp
                 Console.WriteLine("║  8. Аналітика     — звіти та сортування      ║");
                 Console.WriteLine("║  9. Плани лікування — рефлексія, атрибути    ║");
                 Console.WriteLine("║ 10. Файли         — логи, робота з файлами   ║");
+                Console.WriteLine("║ 11. Звіти         — аналітичні звіти LINQ    ║");
                 Console.WriteLine("║  0. Вийти                                    ║");
                 Console.WriteLine("╚══════════════════════════════════════════════╝");
                 Console.Write("Оберіть розділ: ");
@@ -194,6 +195,10 @@ namespace ClinicApp
                         FilesMenu(clinic);
                         break;
 
+                    case 11:
+                        ReportsMenu(clinic);
+                        break;
+
                     case 0:
                         clinic.Tracker.PrintSummary();
                         clinic.Tracker.SaveSummary();
@@ -216,6 +221,127 @@ namespace ClinicApp
             }
 
             Console.WriteLine("Program finished.");
+        }
+
+        private static void ReportsMenu(Clinic clinic)
+        {
+            bool back = false;
+            while (!back)
+            {
+                Console.WriteLine();
+                Console.WriteLine("── Звіти ───────────────────────");
+                Console.WriteLine("1. Спеціальності");
+                Console.WriteLine("2. Найзавантаженіший лікар");
+                Console.WriteLine("3. Пацієнти з кількома візитами");
+                Console.WriteLine("4. Топ-3 лікарів за виручкою");
+                Console.WriteLine("5. Чи є термінові записи");
+                Console.WriteLine("6. Активні спеціальності");
+                Console.WriteLine("7. Виручка по місяцях");
+                Console.WriteLine("0. Назад");
+                Console.Write("Оберіть: ");
+
+                if (!int.TryParse(Console.ReadLine(), out int choice))
+                {
+                    Console.WriteLine("Невірний формат. Введіть число.");
+                    continue;
+                }
+
+                Console.WriteLine();
+
+                switch (choice)
+                {
+                    case 1:
+                        {
+                            foreach (var report in clinic.Reports.GetSpecialityStats())
+                            {
+                                Console.WriteLine(report);
+                            }
+                            break;
+                        }
+
+                    case 2:
+                        {
+                            string? busiest = clinic.Reports.FindBusiestDoctorName();
+                            Console.WriteLine(busiest ?? "немає лікарів");
+                            break;
+                        }
+
+                    case 3:
+                        {
+                            Console.Write("Мінімальна кількість візитів: ");
+                            if (int.TryParse(Console.ReadLine(), out int minVisits))
+                            {
+                                var names = clinic.Reports.GetPatientsWithMultipleVisits(minVisits).ToList();
+                                if (names.Count == 0)
+                                {
+                                    Console.WriteLine("Пацієнтів не знайдено.");
+                                }
+                                else
+                                {
+                                    foreach (var name in names)
+                                    {
+                                        Console.WriteLine($"  - {name}");
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                Console.WriteLine("Невірний формат числа.");
+                            }
+                            break;
+                        }
+
+                    case 4:
+                        {
+                            var topEarners = clinic.Reports.GetTopEarners(3).ToList();
+                            if (topEarners.Count == 0)
+                            {
+                                Console.WriteLine("Немає даних про виручку лікарів.");
+                            }
+                            else
+                            {
+                                for (int i = 0; i < topEarners.Count; i++)
+                                {
+                                    Console.WriteLine($"  {i + 1}. {topEarners[i].FullName} — {topEarners[i].TotalRevenue:F2} грн");
+                                }
+                            }
+                            break;
+                        }
+
+                    case 5:
+                        {
+                            bool hasUrgent = clinic.Reports.HasAnyUrgentAppointments();
+                            Console.WriteLine(hasUrgent ? "Так" : "Ні");
+                            break;
+                        }
+
+                    case 6:
+                        {
+                            foreach (var spec in clinic.Reports.GetActiveSpecialities())
+                            {
+                                Console.WriteLine($"  - {ClinicFormatter.FormatSpeciality(spec)}");
+                            }
+                            break;
+                        }
+
+                    case 7:
+                        {
+                            foreach (var item in clinic.Reports.GetMonthlyRevenue())
+                            {
+                                Console.WriteLine($"{item.Year}/{item.Month.ToString("D2")} — {item.Total:F2} грн");
+                            }
+                            break;
+                        }
+
+                    case 0:
+                        back = true;
+                        break;
+
+                    default:
+                        Console.WriteLine("Невідомий пункт меню.");
+                        break;
+                }
+            }
         }
 
         private static void FilesMenu(Clinic clinic)
