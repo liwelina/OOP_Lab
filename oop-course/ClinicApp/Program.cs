@@ -3,6 +3,7 @@ using System.Text;
 using ClinicApp;
 using ClinicApp.Enums;
 using ClinicApp.Events;
+using ClinicApp.Extensions;
 using ClinicApp.Interfaces;
 using ClinicApp.Managers;
 using ClinicApp.Models;
@@ -14,6 +15,10 @@ namespace ClinicApp
     {
         private static void OnAppointmentBookedConsole(object? sender, AppointmentEventArgs e)
             => Console.WriteLine($"  [EVENT] Запис #{e.AppointmentId} створено: пацієнт #{e.PatientId} → лікар #{e.DoctorId}, {e.ScheduledAt:dd.MM.yyyy HH:mm}");
+
+        private static bool IsUrgentAppointment(Appointment a) =>
+            a.Notes.Contains("термін", StringComparison.OrdinalIgnoreCase) ||
+            a.Notes.Contains("urgent", StringComparison.OrdinalIgnoreCase);
 
         static void Main(string[] args)
         {
@@ -140,6 +145,7 @@ namespace ClinicApp
                 Console.WriteLine("║  9. Плани лікування — рефлексія, атрибути    ║");
                 Console.WriteLine("║ 10. Файли         — логи, робота з файлами   ║");
                 Console.WriteLine("║ 11. Звіти         — аналітичні звіти LINQ    ║");
+                Console.WriteLine("║ 12. Фільтри       — Func, Action, Pipeline   ║");
                 Console.WriteLine("║  0. Вийти                                    ║");
                 Console.WriteLine("╚══════════════════════════════════════════════╝");
                 Console.Write("Оберіть розділ: ");
@@ -199,6 +205,10 @@ namespace ClinicApp
                         ReportsMenu(clinic);
                         break;
 
+                    case 12:
+                        FunctionalMenu(clinic);
+                        break;
+
                     case 0:
                         clinic.Tracker.PrintSummary();
                         clinic.Tracker.SaveSummary();
@@ -221,6 +231,145 @@ namespace ClinicApp
             }
 
             Console.WriteLine("Program finished.");
+        }
+
+        private static void FunctionalMenu(Clinic clinic)
+        {
+            bool back = false;
+            while (!back)
+            {
+                Console.WriteLine();
+                Console.WriteLine("── Фільтри ─────────────────────");
+                Console.WriteLine("1. Неоплачені прийоми і їх загальна сума");
+                Console.WriteLine("2. Майбутні записи дорожчі за N грн");
+                Console.WriteLine("3. Повнолітні пацієнти");
+                Console.WriteLine("4. Лікарі з хоч одним записом");
+                Console.WriteLine("5. Термінові і майбутні");
+                Console.WriteLine("6. Термінові або прострочені");
+                Console.WriteLine("7. Дві дії над кожним записом");
+                Console.WriteLine("8. Повний пайплайн: фільтр → дія");
+                Console.WriteLine("0. Назад");
+                Console.Write("Оберіть: ");
+
+                if (!int.TryParse(Console.ReadLine(), out int choice))
+                {
+                    Console.WriteLine("Невірний формат. Введіть число.");
+                    continue;
+                }
+
+                Console.WriteLine();
+
+                Appointment[] allAppointments = clinic.Appointments.GetAll();
+
+                switch (choice)
+                {
+                    case 1:
+                        {
+                            var unpaid = allAppointments.Unpaid().ToList();
+                            foreach (var app in unpaid)
+                            {
+                                Console.WriteLine($"{app} | {app.GetCost():F2} грн");
+                            }
+                            decimal total = allAppointments.Unpaid().TotalCost();
+                            Console.WriteLine($"Загальна сума: {total:F2} грн");
+                            break;
+                        }
+
+                    case 2:
+                        {
+                            Console.Write("Поріг, грн: ");
+                            if (decimal.TryParse(Console.ReadLine(), out decimal threshold))
+                            {
+                                var filtered = allAppointments.Upcoming().CostAbove(threshold);
+                                foreach (var app in filtered)
+                                {
+                                    Console.WriteLine($"{app} | {app.GetCost():F2} грн");
+                                }
+                            }
+                            else
+                            {
+                                Console.WriteLine("Невірний формат суми.");
+                            }
+                            break;
+                        }
+
+                    case 3:
+                        {
+                            foreach (var patient in clinic.Patients.GetAll().Adults())
+                            {
+                                Console.WriteLine(patient);
+                            }
+                            break;
+                        }
+
+                    case 4:
+                        {
+                            foreach (var doctor in clinic.Doctors.GetAll().WithAppointments(allAppointments))
+                            {
+                                Console.WriteLine(doctor);
+                            }
+                            break;
+                        }
+
+                    case 5:
+                        {
+                            var filter = new AppointmentFilter()
+                                .Add(a => IsUrgentAppointment(a))
+                                .And(a => a.IsUpcoming);
+
+                            foreach (var app in filter.Apply(allAppointments))
+                            {
+                                Console.WriteLine(app);
+                            }
+                            break;
+                        }
+
+                    case 6:
+                        {
+                            var filter = new AppointmentFilter()
+                                .Add(a => IsUrgentAppointment(a))
+                                .Or(a => a.ScheduledAt < DateTime.Now && !a.IsCancelled && !a.IsPaid);
+
+                            foreach (var app in filter.Apply(allAppointments))
+                            {
+                                Console.WriteLine(app);
+                            }
+                            break;
+                        }
+
+                    case 7:
+                        {
+                            Action<Appointment> printAction = a => Console.WriteLine(a);
+                            Action<Appointment> logAction = a => clinic.Logger.LogInfo($"Оброблено запис #{a.Id}");
+
+                            var processor = new AppointmentProcessor()
+                                .Combine(printAction, logAction);
+
+                            processor.Execute(allAppointments);
+                            break;
+                        }
+
+                    case 8:
+                        {
+                            clinic.Pipeline.Reset();
+                            int count = clinic.Pipeline
+                                .Filter(a => !a.IsCancelled)
+                                .Then(a => Console.WriteLine($"{a} | {a.GetCost():F2} грн"))
+                                .Execute(allAppointments);
+
+                            Console.WriteLine($"Оброблено: {count} записів.");
+                            break;
+                        }
+
+                    case 0:
+                        back = true;
+                        break;
+
+                    default:
+                        Console.WriteLine("Невідомий пункт меню.");
+                        break;
+                }
+            }
         }
 
         private static void ReportsMenu(Clinic clinic)
