@@ -27,11 +27,11 @@ namespace ClinicApp.Models
         public AppointmentStatus Status { get; private set; }
         public string Notes { get; private set; }
 
-        // Ðåàë³çàö³ÿ IPayable
+        
         private bool _isPaid;
         public bool IsPaid => _isPaid;
 
-        // Ðåàë³çàö³ÿ ICancellable
+        
         public bool IsCancelled => Status == AppointmentStatus.Cancelled;
         public string CancellationReason => IsCancelled ? Notes : "";
 
